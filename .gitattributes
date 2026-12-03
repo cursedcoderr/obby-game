@@ -1,0 +1,18 @@
+# Normalize line endings so Windows checkouts don't churn the repo
+* text=auto eol=lf
+
+# Explicit types
+*.html text eol=lf
+*.css  text eol=lf
+*.js   text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+# Never convert binaries
+*.png  binary
+*.jpg  binary
+*.gif  binary
+*.ico  binary
+*.woff binary
+*.woff2 binary

@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>3D Obby</title>
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial;
+}
+#ui {
+    position: absolute;
+    top: 15px;
+    left: 20px;
+    color: white;
+    font-size: 22px;
+    text-shadow: 2px 2px black;
+    pointer-events: none;
+}
+#message {
+    position: absolute;
+    top: 45%;
+    width: 100%;
+    text-align: center;
+    color: yellow;
+    font-size: 55px;
+    font-weight: bold;
+    display: none;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+    3D OBBY<br>
+    WASD = Move | SPACE = Jump
+</div>
+
+<div id="message">YOU WIN!</div>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+const camera = new THREE.PerspectiveCamera(
+    75, window.innerWidth / window.innerHeight, 0.1, 1000
+);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(10, 30, 20);
+sun.castShadow = true;
+scene.add(sun);
+
+// Materials
+const green = new THREE.MeshStandardMaterial({color:0x35bb55});
+const red = new THREE.MeshStandardMaterial({color:0xff2200});
+const blue = new THREE.MeshStandardMaterial({color:0x2255ff});
+const yellow = new THREE.MeshStandardMaterial({color:0xffff00});
+
+// Ground
+const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(200, 2, 200),
+    new THREE.MeshStandardMaterial({color:0x388344})
+);
+ground.position.set(0,-5,-40);
+scene.add(ground);
+
+// Player
+const player = new THREE.Mesh(
+    new THREE.BoxGeometry(1,2,1),
+    blue
+);
+player.position.set(0,2,0);
+player.castShadow = true;
+scene.add(player);
+
+// Platforms
+const platforms = [
+    [0,0,0],
+    [0,0,-10],
+    [5,0,-20],
+    [10,0,-30],
+    [5,0,-40],
+    [0,0,-50],
+    [-5,0,-60],
+    [-5,0,-70],
+    [0,0,-80]
+];
+
+const platformMeshes = [];
+
+platforms.forEach(p => {
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(5,1,5), green
+    );
+    mesh.position.set(p[0],0,p[2]);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    platformMeshes.push(mesh);
+});
+
+// Lava
+const lavaPositions = [
+    [0,-10],
+    [5,-20],
+    [10,-30],
+    [5,-40],
+    [-5,-60]
+];
+
+const lavaMeshes = [];
+
+lavaPositions.forEach(p => {
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2,1,2), red
+    );
+    mesh.position.set(p[0],1,p[1]);
+    scene.add(mesh);
+    lavaMeshes.push(mesh);
+});
+
+// Checkpoint
+const checkpoint = new THREE.Mesh(
+    new THREE.BoxGeometry(2,1,2), yellow
+);
+checkpoint.position.set(0,1,-50);
+scene.add(checkpoint);
+
+// Finish
+const finish = new THREE.Mesh(
+    new THREE.BoxGeometry(4,1,4),
+    yellow
+);
+finish.position.set(0,1,-80);
+scene.add(finish);
+
+// Controls
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+});
+window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+});
+
+let velocityY = 0;
+let grounded = false;
+let spawn = new THREE.Vector3(0,2,0);
+let won = false;
+
+function respawn() {
+    player.position.copy(spawn);
+    velocityY = 0;
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+
+    if (!won) {
+        // Movement
+        const speed = 0.15;
+
+        if (keys['KeyW']) player.position.z -= speed;
+        if (keys['KeyS']) player.position.z += speed;
+        if (keys['KeyA']) player.position.x -= speed;
+        if (keys['KeyD']) player.position.x += speed;
+
+        // Gravity
+        velocityY -= 0.025;
+        player.position.y += velocityY;
+        grounded = false;
+
+        // Platform collisions
+        for (const p of platformMeshes) {
+            const dx = Math.abs(player.position.x-p.position.x);
+            const dz = Math.abs(player.position.z-p.position.z);
+
+            if (dx < 3 && dz < 3 &&
+                player.position.y <= 2 &&
+                player.position.y > 0 && velocityY <= 0) {
+                player.position.y = 2;
+                velocityY = 0;
+                grounded = true;
+            }
+        }
+
+        // Jump
+        if (keys['Space'] && grounded) {
+            velocityY = 0.45;
+            grounded = false;
+        }
+
+        // Lava collision
+        for (const l of lavaMeshes) {
+            if (Math.abs(player.position.x-l.position.x) < 1.5 &&
+                Math.abs(player.position.z-l.position.z) < 1.5 &&
+                player.position.y < 4) {
+                respawn();
+            }
+        }
+
+        // Checkpoint
+        if (player.position.z < -50) {
+            spawn.set(0,2,-50);
+        }
+
+        // Falling
+        if (player.position.y < -10) respawn();
+
+        // Win
+        if (player.position.z < -78 &&
+            Math.abs(player.position.x) < 3) {
+            won = true;
+            document.getElementById('message').style.display = 'block';
+        }
+    }
+
+    // Camera follows player
+    camera.position.set(
+        player.position.x,
+        player.position.y + 7,
+        player.position.z + 12
+    );
+    camera.lookAt(player.position);
+
+    renderer.render(scene,camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
